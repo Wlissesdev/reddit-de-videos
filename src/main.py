@@ -7,6 +7,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from pathlib import Path
 
 import yaml
 
@@ -18,17 +19,99 @@ from compose import compose_video
 from tts import generate_story_tts, generate_title_tts
 
 
+MAX_STORIES_FILE_BYTES = 2 * 1024 * 1024
+MAX_STORY_COUNT = 100
+MAX_TITLE_CHARS = 300
+MAX_BODY_CHARS = 8_000
+MAX_VIDEO_PIXELS = 8_294_400
+
+
 def load_config(path: Path) -> dict:
     with path.open(encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        config = yaml.safe_load(f)
+
+    if not isinstance(config, dict):
+        raise ValueError("config.yaml deve conter um objeto YAML.")
+
+    required = {"voice", "width", "height", "bubble", "subtitles", "video"}
+    missing = required - set(config)
+    if missing:
+        raise ValueError(f"Configuração incompleta: {', '.join(sorted(missing))}")
+
+    width = config["width"]
+    height = config["height"]
+    if not isinstance(width, int) or not isinstance(height, int):
+        raise ValueError("width e height devem ser inteiros.")
+    if not (320 <= width <= 2160 and 320 <= height <= 3840):
+        raise ValueError("Dimensões de vídeo fora dos limites (320–2160 × 320–3840).")
+    if width * height > MAX_VIDEO_PIXELS:
+        raise ValueError("Resolução excede o limite de pixels para esta aplicação.")
+
+    bubble = config["bubble"]
+    subtitles = config["subtitles"]
+    video = config["video"]
+    if not isinstance(bubble, dict) or not isinstance(subtitles, dict) or not isinstance(video, dict):
+        raise ValueError("bubble, subtitles e video devem ser objetos YAML.")
+
+    for field, low, high in (("duration_padding", 0, 3), ("fade_out", 0, 2)):
+        try:
+            value = float(bubble[field])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"bubble.{field} deve ser numérico.") from exc
+        if not low <= value <= high:
+            raise ValueError(f"bubble.{field} fora do limite ({low}–{high}).")
+
+    for field in ("subreddit", "username", "upvotes", "comments"):
+        value = bubble.get(field)
+        if not isinstance(value, str) or not value.strip() or len(value) > 100:
+            raise ValueError(f"bubble.{field} deve conter texto de até 100 caracteres.")
+
+    font_size = subtitles.get("font_size")
+    margin_bottom = subtitles.get("margin_bottom")
+    if not isinstance(font_size, int) or not 18 <= font_size <= 100:
+        raise ValueError("subtitles.font_size deve ficar entre 18 e 100.")
+    if not isinstance(margin_bottom, int) or not 0 <= margin_bottom <= 500:
+        raise ValueError("subtitles.margin_bottom deve ficar entre 0 e 500.")
+    if not isinstance(video.get("loop"), bool):
+        raise ValueError("video.loop deve ser true ou false.")
+    if not isinstance(config.get("voice"), str) or len(config["voice"]) > 40:
+        raise ValueError("voice deve ser uma string curta.")
+
+    return config
 
 
 def load_stories(path: Path) -> list[dict]:
+    if path.stat().st_size > MAX_STORIES_FILE_BYTES:
+        raise ValueError("stories.json excede o limite de 2 MB.")
+
     with path.open(encoding="utf-8") as f:
         data = json.load(f)
-    if not isinstance(data, list):
-        raise ValueError("stories.json deve ser uma lista de histórias")
-    return data
+
+    if not isinstance(data, list) or not data:
+        raise ValueError("stories.json deve ser uma lista não vazia de histórias.")
+    if len(data) > MAX_STORY_COUNT:
+        raise ValueError(f"O lote pode conter no máximo {MAX_STORY_COUNT} histórias.")
+
+    validated = []
+    for index, story in enumerate(data, start=1):
+        if not isinstance(story, dict):
+            raise ValueError(f"História {index}: cada item deve ser um objeto.")
+        title = story.get("title")
+        body = story.get("body")
+        if not isinstance(title, str) or not title.strip() or len(title) > MAX_TITLE_CHARS:
+            raise ValueError(f"História {index}: title deve ter de 1 a {MAX_TITLE_CHARS} caracteres.")
+        if not isinstance(body, str) or not body.strip() or len(body) > MAX_BODY_CHARS:
+            raise ValueError(f"História {index}: body deve ter de 1 a {MAX_BODY_CHARS} caracteres.")
+        for field in ("subreddit", "username"):
+            value = story.get(field)
+            if value is not None and (not isinstance(value, str) or len(value) > 100):
+                raise ValueError(f"História {index}: {field} deve conter até 100 caracteres.")
+        validated.append({
+            **story,
+            "title": title.strip(),
+            "body": body.strip(),
+        })
+    return validated
 
 
 def process_story(
