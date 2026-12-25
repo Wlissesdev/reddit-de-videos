@@ -4,11 +4,11 @@ Automação **100% gratuita** para gerar vídeos estilo Reddit Story em alemão.
 
 ## O que faz
 
-Para cada história no JSON, o script gera automaticamente:
+Para cada história própria, em domínio público ou licenciada para reutilização, o script gera:
 
 1. **Balão Reddit** (estilo Postfully) com título, subreddit e username
 2. **Narração em alemão** do título e da história (Google TTS — grátis)
-3. **Legendas sincronizadas** palavra a palavra
+3. **Legendas sincronizadas** por frase
 4. **Vídeo final** vertical (1080×1920) pronto para TikTok/Reels/Shorts
 
 ## Estrutura do vídeo
@@ -33,7 +33,7 @@ pip install -r requirements.txt
 
 ## Uso
 
-1. Coloque seu vídeo de fazenda em `input/video.mp4`
+1. Coloque um vídeo de fundo que você tenha direito de usar em `input/video.mp4`
 2. Copie e edite as histórias:
 
 ```powershell
@@ -69,7 +69,7 @@ python src\main.py --from 1 --to 5
 
 ## Configuração (`config.yaml`)
 
-- `voice`: voz alemã (`de-DE-ConradNeural`, `de-DE-KatjaNeural`, etc.)
+- `voice`: campo legado mantido por compatibilidade; o motor atual usa gTTS em alemão e ignora nomes de voz.
 - `width` / `height`: resolução de saída
 - `bubble`: tempo extra do balão, fade out, upvotes fake
 - `subtitles`: tamanho e posição das legendas
@@ -96,3 +96,18 @@ python src\main.py --from 1 --to 5
 - Música de fundo royalty-free
 - Thumbnail automática
 - Traduzir histórias do Reddit EN → DE com modelo local
+
+
+## Limites e privacidade
+
+- O lote aceita no máximo 100 histórias, arquivo JSON de até 2 MB, título até 300 caracteres e corpo até 8.000 caracteres.
+- Resolução máxima: 8.294.400 pixels por quadro, com largura/altura dentro dos limites validados pelo script.
+- Os textos são enviados ao serviço gTTS para gerar áudio; não inclua dados pessoais, histórias privadas ou conteúdo sem autorização para processamento externo.
+- Use histórias próprias, em domínio público ou com autorização explícita. O projeto não coleta histórias do Reddit automaticamente nem publica vídeos em redes sociais.
+- Os números de upvotes/comentários do balão são decorativos, não métricas reais de uma publicação.
+
+## Testes
+
+```bash
+python -m unittest discover -s tests -v
+```
