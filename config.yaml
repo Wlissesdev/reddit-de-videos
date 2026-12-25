@@ -1,5 +1,6 @@
-# Voz alemã gratuita via Edge TTS (Microsoft)
-voice: de-DE-ConradNeural  # alternativas: de-DE-KatjaNeural, de-DE-KillianNeural
+# Campo legado: o motor atual usa gTTS em alemão, não Edge TTS.
+# Este campo é ignorado por src/tts.py.
+voice: de-DE-ConradNeural
 
 # Resolução de saída (vertical para TikTok/Reels/Shorts)
 width: 1080
